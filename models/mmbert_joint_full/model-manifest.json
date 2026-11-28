@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "model_id": "mmbert-joint-full-epoch3",
+  "directory": "models/mmbert_joint_full",
+  "architecture": "joint_marker_pooling.v1",
+  "task": "joint",
+  "tuning_mode": "full",
+  "backbone": "jhu-clsp/mmBERT-base",
+  "pretrained_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82",
+  "checkpoint_epoch": 3,
+  "checkpoint_format": "pytorch_state_dict",
+  "checkpoint_dtype": "float32",
+  "parameter_count": 307533314,
+  "candidate_count": 5,
+  "output_order": ["candidate_1", "candidate_2", "candidate_3", "candidate_4", "candidate_5", "NONE"],
+  "joint_max_length": 492,
+  "origin_data_manifest_sha256": "2c8e1fd50a9f53c6b711faafc9af8416bde3ecf040f0d31aa1ef1b69a53f97bf",
+  "files": {
+    "config.json": {
+      "bytes": 1903,
+      "sha256": "a7bba53197987419cb755d18e1813f763645a0c0b3796bca40d7f53f693e858c"
+    },
+    "matcher.json": {
+      "bytes": 1220,
+      "sha256": "593cb524cd2ecc3186918d982a2edf03a852e55ddbc369cdebbadb0e56f2dc99"
+    },
+    "matcher.pt": {
+      "bytes": 1230191465,
+      "sha256": "666a27b3d48bffd3d9fc762b61579c76f818aafa5a13e043025d2790f708978c"
+    },
+    "teacher.json": {
+      "bytes": 883,
+      "sha256": "f50e69dae04ec87b495d095938630b0de4edf8f60a474afdfa70447c008232d9"
+    },
+    "tokenizer.json": {
+      "bytes": 34363743,
+      "sha256": "563febcc95d3c5883d8260b22b1d059aaaeb7060557959b8d4dd780ee07b1993"
+    },
+    "tokenizer_config.json": {
+      "bytes": 549,
+      "sha256": "b4e9704eb5866e63d1004c5510a51b420c1d89bf95205412d8a35164d3e7a037"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+name: material-goods-matching-inference
+services:
+  joint-matcher:
+    build: .
+    ports:
+      - "127.0.0.1:${JOINT_HOST_PORT:-8095}:8095"
+    volumes:
+      - ./models/mmbert_joint_full:/app/models/mmbert_joint_full:ro
+    environment:
+      MODEL_DIRECTORY: /app/models/mmbert_joint_full
+      MODEL_THREADS: ${MODEL_THREADS:-6}
+      MODEL_BATCH_SIZE: ${MODEL_BATCH_SIZE:-2}
+      MODEL_QUEUE_SIZE: ${MODEL_QUEUE_SIZE:-8}
+      MODEL_MAX_REQUEST_SECONDS: ${MODEL_MAX_REQUEST_SECONDS:-10}
+    cpus: ${JOINT_CPU_LIMIT:-6.0}
+    mem_limit: ${JOINT_MEMORY_LIMIT:-4g}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8095/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped

@@ -1,0 +1,43 @@
+{
+  "task": "joint",
+  "architecture": "joint_marker_pooling.v1",
+  "tuning_mode": "full",
+  "prompt_tokens": 0,
+  "marker_ids": [
+    256000,
+    256001,
+    256002
+  ],
+  "threshold": 0.5,
+  "epoch": 3,
+  "dev_metrics": {
+    "groups": 1130,
+    "group_accuracy": 0.9265486725663716,
+    "balanced_group_accuracy": 0.8903702445652174,
+    "select_accuracy_with_abstention": 0.82421875,
+    "none_recall": 0.9565217391304348,
+    "none_precision": 0.9521640091116174,
+    "select_none_macro_f1": 0.8984287922913745,
+    "mrr_on_select": 0.9873046875,
+    "hits_on_select": {
+      "1": 0.9765625,
+      "3": 0.99609375,
+      "5": 1.0
+    },
+    "group_nll": 0.4252855181694031,
+    "group_brier": 0.13960355861568757,
+    "group_ece": 0.0681327358283828,
+    "risk_at_coverage": {
+      "0.1": 0.0,
+      "0.25": 0.0035460992907800915,
+      "0.5": 0.0035398230088495852,
+      "0.75": 0.017709563164108655,
+      "1.0": 0.07345132743362837
+    },
+    "note": "SILVER labels; Hits@5 on SELECT is 1 by construction. Binary group probabilities are normalized score proxies."
+  },
+  "max_length": 192,
+  "joint_max_length": 492,
+  "tiny_smoke": false,
+  "pretrained_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82"
+}

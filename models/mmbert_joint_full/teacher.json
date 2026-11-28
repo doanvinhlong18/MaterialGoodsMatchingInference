@@ -1,0 +1,17 @@
+{
+  "model": "mmbert_joint_full",
+  "task": "joint",
+  "training_mode": "full",
+  "architecture": "joint_marker_pooling.v1",
+  "checkpoint_epoch": 3,
+  "checkpoint_sha256": "666a27b3d48bffd3d9fc762b61579c76f818aafa5a13e043025d2790f708978c",
+  "pretrained_revision": "c5955035435e2bf121cde7f3c8863ef52ff35d82",
+  "files_sha256": {
+    "config.json": "a7bba53197987419cb755d18e1813f763645a0c0b3796bca40d7f53f693e858c",
+    "matcher.pt": "666a27b3d48bffd3d9fc762b61579c76f818aafa5a13e043025d2790f708978c",
+    "matcher.json": "593cb524cd2ecc3186918d982a2edf03a852e55ddbc369cdebbadb0e56f2dc99",
+    "tokenizer.json": "563febcc95d3c5883d8260b22b1d059aaaeb7060557959b8d4dd780ee07b1993",
+    "tokenizer_config.json": "b4e9704eb5866e63d1004c5510a51b420c1d89bf95205412d8a35164d3e7a037"
+  },
+  "origin_data_manifest_sha256": "2c8e1fd50a9f53c6b711faafc9af8416bde3ecf040f0d31aa1ef1b69a53f97bf"
+}

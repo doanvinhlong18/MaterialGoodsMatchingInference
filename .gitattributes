@@ -1,0 +1,2 @@
+# These files are part of a byte-hashed model bundle; preserve their original bytes on checkout.
+models/mmbert_joint_full/*.json -text
