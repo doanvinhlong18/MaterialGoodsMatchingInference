@@ -1,3 +1,4 @@
+import json
 import math
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -44,6 +45,20 @@ def test_health_and_batch_contract():
         assert result["candidate_ids"] == [str(i) for i in range(5)]
         assert len(result["logits"]) == 6
         assert sum(result["probabilities"]) == pytest.approx(1)
+
+
+def test_logs_show_model_ready_and_inference_without_product_text(caplog):
+    with TestClient(create_app(engine_factory=FakeEngine)) as client:
+        assert client.post("/v1/joint-match", json=payload()).status_code == 200
+    events = [json.loads(record.message) for record in caplog.records
+              if record.name == "joint_matcher"]
+    assert [event["stage"] for event in events] == [
+        "model_loading", "model_loaded", "model_ready", "joint_request", "joint",
+    ]
+    assert events[-1]["groups"] == 1
+    assert events[-1]["selected"] == 1
+    assert events[-1]["none"] == 0
+    assert "fabricated" not in json.dumps(events)
 
 
 @pytest.mark.parametrize("change", ["short", "duplicate", "duplicate_query", "extra"])

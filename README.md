@@ -60,6 +60,10 @@ Response `results` giữ query ID, candidate IDs đúng thứ tự input, 6 logi
 
 Java chịu trách nhiệm tenant filtering, hybrid retrieval, confidence gate, acceptance/REVIEW policy và map UUID/unit rows. API này không tự truy cập DB, ES hoặc TEI. Dùng đúng 5 distinct candidate IDs, không thêm dummy candidate. Text được normalize NFC + casefold + whitespace, format `Name: ... | Unit: ...`, cắt từng field để giữ tất cả candidates trong budget training.
 
+Phương pháp chọn khi nào gọi model fine-tuned, công thức entropy Top-5, cách calibration ngưỡng và cấu hình Engine được mô tả tại [Entropy confidence gate](docs/entropy-confidence-gate.md). Gate chạy ở Java trước khi gọi Python; confidence độ tập trung của baseline tách biệt với xác suất softmax của mmBERT.
+
+Engine hiện tự nạp profile `adaptive` khi chạy `dev`: exact nguyên văn duy nhất giữ baseline, các trường hợp còn lại gọi mmBERT nếu đủ 5 ứng viên. Policy entropy từ synthetic dev không tự áp vào catalog công ty. Sau thay đổi cấu hình cần khởi động lại Engine; log `Matching mode=ADAPTIVE` xác nhận mode thực tế. Python ghi `model_loading` → `model_loaded` → `model_ready` lúc startup và `joint_request` → `joint` khi có inference; trường `none`/`selected` là số nhóm theo quyết định model.
+
 Một worker model, bounded queue; request timeout không cho phép inference tiếp theo chạy chồng lên inference chưa kết thúc. Queue đầy trả 429, deadline hết trả 504, inference unavailable trả 503. Validation errors không echo product text/IDs. Chỉ bind loopback trên host; triển khai remote cần đặt ingress/auth theo môi trường.
 
 ## Kiểm chứng

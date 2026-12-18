@@ -4,6 +4,7 @@ import logging
 import math
 import os
 import time
+from collections import deque
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,42 @@ from .contract import SCHEMA, BatchRequest
 
 log = logging.getLogger("joint_matcher")
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+class PendingQueue:
+    """Bounded waiting jobs; cancelled callers release their queue slot immediately."""
+
+    def __init__(self, maxsize):
+        self.maxsize = maxsize
+        self.jobs = deque()
+        self.available = asyncio.Event()
+
+    def qsize(self):
+        return len(self.jobs)
+
+    def put_nowait(self, job):
+        if len(self.jobs) >= self.maxsize:
+            raise asyncio.QueueFull()
+        self.jobs.append(job)
+        self.available.set()
+
+    async def get(self):
+        while not self.jobs:
+            self.available.clear()
+            await self.available.wait()
+        return self.jobs.popleft()
+
+    def remove(self, job):
+        # Match identity: descriptions and query IDs may repeat across HTTP requests.
+        for index, pending in enumerate(self.jobs):
+            if pending is job:
+                del self.jobs[index]
+                break
+
+
+async def wait_for_disconnect(request):
+    while not await request.is_disconnected():
+        await asyncio.sleep(0.05)
 
 
 @dataclass(frozen=True)
@@ -65,23 +102,35 @@ def create_app(settings=None, engine_factory=None):
                 results = await asyncio.to_thread(app.state.engine.predict, groups, deadline)
                 timings = {"queue_ms": (began - submitted) * 1000,
                            "inference_ms": (time.monotonic() - began) * 1000}
-                log.info(json.dumps({"stage": "joint", "groups": len(groups), **timings}))
+                log.info(json.dumps({"stage": "joint", "groups": len(groups),
+                                     "selected": sum(row.get("raw_decision") == "SELECT" for row in results),
+                                     "none": sum(row.get("raw_decision") == "NONE" for row in results),
+                                     **timings}))
                 if not future.done():
                     future.set_result((results, timings))
             except Exception:  # noqa: BLE001 - isolate failed jobs without exposing business input
                 log.error("Joint inference failed", exc_info=False)
                 if not future.done():
                     future.set_exception(RuntimeError("Inference failed"))
-            finally:
-                app.state.queue.task_done()
 
     @asynccontextmanager
     async def lifespan(app):
         logging.basicConfig(level=logging.INFO, format="%(message)s")
+        log.setLevel(logging.INFO)
         app.state.ready = False
+        loading_started = time.monotonic()
+        log.info(json.dumps({"stage": "model_loading", "threads": settings.threads,
+                             "batch_size": settings.batch_size}))
         app.state.engine = await asyncio.to_thread(load)
+        manifest = app.state.engine.manifest
+        log.info(json.dumps({"stage": "model_loaded", "model_id": manifest["model_id"],
+                             "load_ms": (time.monotonic() - loading_started) * 1000}))
+        warmup_started = time.monotonic()
         await asyncio.to_thread(app.state.engine.warmup)
-        app.state.queue = asyncio.Queue(maxsize=settings.queue_size)
+        log.info(json.dumps({"stage": "model_ready", "model_id": manifest["model_id"],
+                             "checkpoint_sha256": manifest["files"]["matcher.pt"]["sha256"],
+                             "warmup_ms": (time.monotonic() - warmup_started) * 1000}))
+        app.state.queue = PendingQueue(maxsize=settings.queue_size)
         consumer = asyncio.create_task(consume(app))
         app.state.ready = True
         try:
@@ -136,12 +185,24 @@ def create_app(settings=None, engine_factory=None):
             raise HTTPException(400, "Invalid request deadline") from None
         deadline = time.monotonic() + budget
         future = asyncio.get_running_loop().create_future()
+        job = (batch.groups, deadline, future, time.monotonic())
         try:
-            app.state.queue.put_nowait((batch.groups, deadline, future, time.monotonic()))
+            app.state.queue.put_nowait(job)
         except asyncio.QueueFull:
             raise HTTPException(429, "Model queue full") from None
+        log.info(json.dumps({"stage": "joint_request", "groups": len(batch.groups),
+                             "timeout_ms": budget * 1000, "queue_depth": app.state.queue.qsize()}))
+        disconnected = asyncio.create_task(wait_for_disconnect(request))
         try:
-            results, timings = await asyncio.wait_for(asyncio.shield(future), budget)
+            done, _ = await asyncio.wait({future, disconnected}, timeout=budget,
+                                         return_when=asyncio.FIRST_COMPLETED)
+            if future in done:
+                results, timings = future.result()
+            elif disconnected in done:
+                future.cancel()
+                raise HTTPException(499, "Client disconnected")
+            else:
+                raise TimeoutError()
         except TimeoutError:
             future.cancel()
             raise HTTPException(504, "Model deadline exceeded") from None
@@ -150,6 +211,11 @@ def create_app(settings=None, engine_factory=None):
             raise
         except RuntimeError:
             raise HTTPException(503, "Model inference unavailable") from None
+        finally:
+            disconnected.cancel()
+            await asyncio.gather(disconnected, return_exceptions=True)
+            if future.cancelled():
+                app.state.queue.remove(job)
         return {"schema_version": SCHEMA, "results": results, "timings": timings}
 
     return app
